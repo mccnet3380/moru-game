@@ -315,7 +315,9 @@ function dayState(){ if(!SAVE.day||SAVE.day.d!==today()){ var pool=MISS.map(func
 function missDef(id){ return MISS.filter(function(m){return m.id===id;})[0]; }
 function endRewards(){
   if(!G.rec||G.rewarded) return; G.rewarded=true;
-  var dust=Math.floor(G.wave*1.5)+G.st.boss*5; G.gotDust=dust; G.gotXp=G.wave; SAVE.dust+=dust; SAVE.xp+=G.wave;
+  var dust=Math.floor(G.wave*1.5)+G.st.boss*5;
+  if(G.endless){ var full=endFullLeft()>0; if(full) SAVE.endDay.n++; G.endFull=full; if(!full) dust=Math.floor(dust*.3); toast(full?'무한 모드 보상 100% · 오늘 '+endFullLeft()+'판 남음':'오늘 100% 보상 3판을 다 써서 30%만 받았어요'); }
+  G.gotDust=dust; G.gotXp=G.wave; SAVE.dust+=dust; SAVE.xp+=G.wave;
   var fs=(G.coop&&G.fi===1)?G.F[0].seen:G.seen; Object.keys(fs).forEach(function(k){ SAVE.seen[k]=1; });
   var D=dayState(), add={plays:1,w20:G.wave>=20?1:0,w30:G.wave>=30?1:0,boss:G.st.boss,summons:G.st.summons,merges:G.st.merges,coop:G.coop?1:0,crafts:G.st.crafts};
   D.ids.forEach(function(id){ D.p[id]=Math.min(missDef(id).g,(D.p[id]||0)+add[id]); });
@@ -1728,10 +1730,10 @@ function drawLobby(){
   icon('i_quest',460,160,64,'일일 미션','L:quest',questReady()); icon('i_fortune',460,256,64,'오늘의 운세','L:fortune',!SAVE.fortuneSeen||SAVE.fortuneSeen!==today()); icon('i_rank',460,352,64,'순위','L:rank');
   // 최고 기록
   var bst=0; Object.keys(SAVE.best).forEach(function(k){ if(k[0]!=='c') bst=Math.max(bst,SAVE.best[k]); });
-  ctx.fillStyle='rgba(20,14,10,.78)'; rr(LW/2-120,566,240,34,17); ctx.fill(); ctx.strokeStyle='rgba(255,210,120,.4)'; ctx.stroke();
-  ctx.font='16px '+FONT; ctx.fillStyle='#ffd35a'; ctx.fillText('★ '+totStars()+'  ·  무한 최고 '+SAVE.endBest+'웨이브',LW/2,589);
+  ctx.fillStyle='rgba(20,14,10,.78)'; rr(LW/2-190,566,380,34,17); ctx.fill(); ctx.strokeStyle='rgba(255,210,120,.4)'; ctx.stroke();
+  ctx.font='14px '+FONT; ctx.fillStyle='#ffd35a'; ctx.fillText('★ '+totStars()+'  ·  무한 최고 '+SAVE.endBest+'웨이브  ·  무한 보상 오늘 '+endFullLeft()+'/'+END_FULL,LW/2,589);
   // 협동·단계
-  btn(LW/2-160,622,150,44,'협동 하기','',true,'L:coop','#1f5a7a'); btn(LW/2+10,622,150,44,'무한 모드 ♥1','',true,'L:endless','#7a2a1a');
+  btn(LW/2-160,622,150,44,'협동 하기','',true,'L:coop','#1f5a7a'); btn(LW/2+10,622,150,44,'무한 모드','',true,'L:endless','#7a2a1a');
   // 시작
   var pu=1+Math.sin(G.time*3)*.02; ctx.save(); ctx.translate(LW/2,724); ctx.scale(pu,pu);
   ctx.fillStyle='#7a3a00'; rr(-130,-38,260,84,20); ctx.fill(); var sg=ctx.createLinearGradient(0,-44,0,40); sg.addColorStop(0,'#ffe066'); sg.addColorStop(1,'#ffb21a'); ctx.fillStyle=sg; rr(-130,-44,260,82,20); ctx.fill();
@@ -1769,7 +1771,7 @@ var FCOL=[['붉은색','#ff5a4a'],['금색','#ffd35a'],['하늘색','#7fd3ff'],[
 function drawLobbyPanel(){
   var y, D, i;
   if(LP==='nohrt'){ y=panelBox('하트가 없어요',330); ctx.textAlign='center'; drawHeart(LW/2,y+70,26,false);
-    ctx.font='15px '+BODY; ctx.fillStyle='#efe4d4'; ctx.fillText('시나리오 실패와 무한 모드 입장에 하트가 1개씩 들어요',LW/2,y+122); ctx.fillStyle='#ffb3c0'; ctx.fillText('다음 하트까지 '+hNext(),LW/2,y+146);
+    ctx.font='15px '+BODY; ctx.fillStyle='#efe4d4'; ctx.fillText('시나리오에서 실패하면 하트가 1개 줄어요',LW/2,y+122); ctx.fillStyle='#ffb3c0'; ctx.fillText('다음 하트까지 '+hNext(),LW/2,y+146);
     btn(LW/2-150,y+168,300,60,'▶ 광고 보고 하트 1개','오늘 '+adHeartLeft()+'번 남음',adHeartLeft()>0,'L:hrtad','#2a7a3a'); btn(LW/2-80,y+240,160,46,'닫기','',true,'L:close','#3a2e24'); return; }
   if(LP==='shop'){ y=panelBox('상점',740);
     [['item','아이템'],['deco','꾸미기'],['skin','스킨'],['town','마을'],['free','무료·광고']].forEach(function(t,i){ var on=LTAB===t[0]; ctx.fillStyle=on?'#7a5a1a':'rgba(0,0,0,.35)'; rr(36+i*94,y+56,90,38,10); ctx.fill(); ctx.textAlign='center'; ctx.font='15px '+FONT; ctx.fillStyle=on?'#ffe9b0':'#a8998a'; ctx.font=(t[1].length>3?'13px ':'15px ')+FONT; ctx.fillText(t[1],81+i*94,y+81); BTN.push({x:36+i*94,y:y+56,w:90,h:38,id:'L:tab:'+t[0]}); });
@@ -2041,7 +2043,9 @@ function useStartItems(){ if(SAVE.inv.gold>0){ SAVE.inv.gold--; G.gold+=100; sav
 function buyItem(id){ var it=GITEMS.filter(function(x){ return x.id===id; })[0]; if(!it) return; if(SAVE.gem<it.p){ toast('보석이 부족해요 · 별 상자와 무한 모드로 모을 수 있어요'); return; }
   if(id==='heart'&&hearts()>=H_MAX){ toast('하트가 이미 가득이에요'); return; }
   SAVE.gem-=it.p; if(id==='heart'){ SAVE.hearts.n=H_MAX; SAVE.hearts.t=Date.now(); } else SAVE.inv[id]=(SAVE.inv[id]||0)+1; saveAsc(); sfx('coin'); toast(it.n+' 구매 완료'); }
-function startEndless(){ if(hearts()<=0){ newGame(selAsc); started=false; LP='nohrt'; return; } loseHeart(); LP=null; newGame(1); started=true; G.auto=false; G.rec=true; G.endless=true; if(!SAVE.tut) G.tut={s:0}; useStartItems(); }
+var END_FULL=3; SAVE.endDay=SAVE.endDay||{d:'',n:0};
+function endFullLeft(){ if(SAVE.endDay.d!==today()) SAVE.endDay={d:today(),n:0}; return Math.max(0,END_FULL-SAVE.endDay.n); }
+function startEndless(){ LP=null; newGame(1); started=true; G.auto=false; G.rec=true; G.endless=true; if(!SAVE.tut) G.tut={s:0}; useStartItems(); }
 function canRevive(){ var n=G.revives||0; return G.stg?n<1:G.endless?n<3:false; }
 function reviveLeft(){ return (G.stg?1:G.endless?3:0)-(G.revives||0); }
 function doRevive(){ var al=alive().filter(function(e){ return !e.boss; }).sort(function(a,b){ return b.d-a.d; }), k=0;
