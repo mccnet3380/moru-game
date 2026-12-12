@@ -200,14 +200,14 @@ var CO={s:.78,cy:434,wy:220}; // 협동 화면 배치(setPath에서 계산): 판
 var COLS=6, ROWS=4, CW=66, CH=80, GX=(LW-COLS*CW)/2, GY=254, BASE_OPEN=24;
 var UNLOCK=[];
 var GUP=[{n:'일반·희귀',c:'#7fb8ff'},{n:'영웅',c:'#b46cff'},{n:'전설·신화',c:'#ffc23a'}];
-var PATH_SOLO={x0:38,y0:232,x1:502,y1:592}, GY1=0, YM=GY-32, PATH_COOP=null;
+var LN=20, PATH_SOLO={x0:38,y0:232,x1:502,y1:592}, GY1=0, YM=GY-32, PATH_COOP=null;
 // 협동: 가운데 길(YM)을 함께 쓰는 위 고리(동료 판 둘레)·아래 고리(내 판 둘레). 몬스터는 가운데 왼쪽에서 들어와 오른쪽으로 간 뒤 위/아래로 갈라짐
 var LOOPS=[];
 var PATH=PATH_SOLO, PERIM=0;
 // 협동은 운빨존많겜처럼 한 사람 판이 3줄×6칸(18칸) → 화면을 크게 쓸 수 있음
 function setPath(coop){ ROWS=coop?3:4;
-  if(coop){ CW=66; CH=80; GY=254; } else { CW=74; CH=88; GY=226; } GX=(LW-COLS*CW)/2; YM=GY-32;
-  PATH_SOLO={x0:22,y0:GY-26,x1:LW-22,y1:GY+ROWS*CH+26};
+  if(coop){ CW=66; CH=80; GY=254; LN=20; } else { CW=70; CH=84; GY=232; LN=28; } GX=(LW-COLS*CW)/2; YM=GY-32;
+  PATH_SOLO={x0:GX-8-LN,y0:GY-8-LN,x1:LW-GX+8+LN,y1:GY+ROWS*CH+8+LN};
   GY1=GY-ROWS*CH-64; var yB=GY+ROWS*CH+18;
   PATH_COOP={x0:38,y0:GY1-22,x1:502,y1:yB}; LOOPS=[{x0:38,x1:502,yM:YM,yE:GY1-22},{x0:38,x1:502,yM:YM,yE:yB}];
   var top=GY1-48, bot=yB+26; CO.wy=(top+bot)/2; CO.s=Math.min(.97,616/(bot-top)); CO.cy=436;
@@ -516,7 +516,8 @@ function glow(col){ if(GC[col]) return GC[col]; var c=document.createElement('ca
 function burst(x,y,col,n,sp){ sp=sp||200; for(var i=0;i<n;i++){ var a=rnd()*6.283, s=sp*(.3+rnd()*.9); G.fx.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.3+rnd()*.45,max:.75,col:col,sz:2+rnd()*3,drag:.9}); } if(G.fx.length>1100) G.fx.splice(0,G.fx.length-1100); }
 function ring(x,y,r0,r1,col,life,w){ G.rings.push({x:x,y:y,r0:r0,r1:r1,col:col,life:life,max:life,w:w}); }
 function beam(x0,y0,x1,y1,col,w,life){ G.beams.push({x0:x0,y0:y0,x1:x1,y1:y1,col:col,w:w,life:life,max:life}); }
-function floatText(x,y,t,col,sz){ G.texts.push({x:x,y:y,t:t,col:col,sz:sz||16,life:.8}); if(G.texts.length>70) G.texts.shift(); }
+function floatText(x,y,t,col,sz){ var k=0; for(var i=G.texts.length-1;i>=0&&k<6;i--){ var o=G.texts[i]; if(o.life>.55&&Math.abs(o.x0-x)<24&&Math.abs(o.y0-y)<24) k++; }
+  G.texts.push({x:x+(k?(rnd()-.5)*26:0),y:y-k*15,x0:x,y0:y,t:t,col:col,sz:sz||16,life:.8}); if(G.texts.length>70) G.texts.shift(); }
 function flare(x,y,col,size){ G.sprs.push({k:'@glow',col:col,x:x,y:y,w:size*2,h:size*2,rot:0,spin:0,life:.28,max:.28,g0:.6,g1:1.4,ay:.5}); }
 function fxs(k,x,y,size,life,o){ o=o||{}; if(!ok(SPR[k])) return; size*=1.3; G.sprs.push({k:k,x:x,y:y,w:(o.w||size)*(o.w?1.1:1),h:(o.h||size)*(o.h?1.1:1),rot:o.rot||0,spin:o.spin||0,life:life,max:life,g0:o.g0||.75,g1:o.g1||1.12,ay:o.ay||.5}); if(G.sprs.length>220) G.sprs.shift(); }
 function ultOf(C,v){ return (v&&C.ult2)?C.ult2:C.ult; }
@@ -963,7 +964,7 @@ function stoneTex(key,base,mortar,tw,th,jit,seed){
   TEX[key]=ctx.createPattern(c,'repeat'); return TEX[key];
 }
 function drawBoard(){
-  var TH=(G.stg?CHAPS[G.stg.ch].th:SAVE.eq.theme), sak=TH==='sakura', lava=!sak&&(TH==='lava'||G.wave>20), x0=PATH.x0-26, y0=PATH.y0-26, w=PATH.x1-PATH.x0+52, h=PATH.y1-PATH.y0+52;
+  var TH=(G.stg?CHAPS[G.stg.ch].th:SAVE.eq.theme), sak=TH==='sakura', lava=!sak&&(TH==='lava'||G.wave>20), x0=PATH.x0-LN-6, y0=PATH.y0-LN-6, w=PATH.x1-PATH.x0+2*LN+12, h=PATH.y1-PATH.y0+2*LN+12;
   // 그림자 + 바깥 바닥
   ctx.fillStyle='rgba(0,0,0,.55)'; rr(x0-4,y0+6,w+8,h+6,22); ctx.fill();
   ctx.fillStyle=sak?stoneTex('floorS','#7a7068','#4a423c',48,30,22,7):stoneTex('floor','#3a332d','#1a1512',48,30,22,7); rr(x0,y0,w,h,20); ctx.fill();
@@ -971,11 +972,11 @@ function drawBoard(){
   // 길 (몬스터가 도는 자갈길) — 협동이면 가운데 길을 함께 쓰는 두 고리
   var RS=G.coop?LOOPS.map(function(L){ return [L.x0,Math.min(L.yM,L.yE),L.x1-L.x0,Math.abs(L.yE-L.yM)]; }):[[PATH.x0,PATH.y0,PATH.x1-PATH.x0,PATH.y1-PATH.y0]];
   ctx.save(); ctx.lineJoin='round';
-  RS.forEach(function(q){ ctx.strokeStyle=sak?stoneTex('roadS','#9a9088','#5a524c',22,16,30,3):stoneTex('road',lava?'#4a3428':'#4b4339','#211b17',22,16,30,3); ctx.lineWidth=40; ctx.strokeRect(q[0],q[1],q[2],q[3]); });
-  RS.forEach(function(q){ ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=40; ctx.strokeRect(q[0],q[1],q[2],q[3]); });
+  RS.forEach(function(q){ ctx.strokeStyle=sak?stoneTex('roadS','#9a9088','#5a524c',22,16,30,3):stoneTex('road',lava?'#4a3428':'#4b4339','#211b17',22,16,30,3); ctx.lineWidth=LN*2; ctx.strokeRect(q[0],q[1],q[2],q[3]); });
+  RS.forEach(function(q){ ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=LN*2; ctx.strokeRect(q[0],q[1],q[2],q[3]); });
   ctx.strokeStyle=lava?'rgba(255,110,40,.45)':'rgba(150,135,115,.55)'; ctx.lineWidth=3;
-  RS.forEach(function(q){ ctx.strokeRect(q[0]+20,q[1]+20,q[2]-40,q[3]-40); });
-  var o=[PATH.x0-20,PATH.y0-20,PATH.x1-PATH.x0+40,PATH.y1-PATH.y0+40]; ctx.strokeRect(o[0],o[1],o[2],o[3]);
+  RS.forEach(function(q){ ctx.strokeRect(q[0]+LN,q[1]+LN,q[2]-2*LN,q[3]-2*LN); });
+  var o=[PATH.x0-LN,PATH.y0-LN,PATH.x1-PATH.x0+2*LN,PATH.y1-PATH.y0+2*LN]; ctx.strokeRect(o[0],o[1],o[2],o[3]);
   ctx.strokeStyle=lava?'rgba(255,120,50,.22)':'rgba(255,220,170,.10)'; ctx.lineWidth=2; ctx.setLineDash([4,14]); ctx.lineDashOffset=-G.time*24;
   RS.forEach(function(q){ ctx.strokeRect(q[0],q[1],q[2],q[3]); }); ctx.setLineDash([]); ctx.restore();
   if(G.coop){ ctx.save(); ctx.globalCompositeOperation='lighter'; var ar=(G.time*60)%40; ctx.fillStyle='rgba(255,200,120,.35)';
@@ -1355,8 +1356,8 @@ function drawEnemy(e){
   var p=ePos(e), r=e.r, wob=Math.sin(G.time*8+e.id*20)*2;
   ctx.save(); ctx.translate(p.x,p.y+wob);
   var mk=e.boss&&!e.mini?BOSSES[e.bi].k:'m'+(e.kind<10?'0':'')+e.kind, mim=SPR[mk];
-  if(ok(mim)){ var hh=e.boss?(e.mini?r*3:100):r*3.1, ww=hh*mim.naturalWidth/mim.naturalHeight, seg=((e.d%PERIM)+PERIM)%PERIM;
-    if(e.boss){ ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=e.enraged?.95:.6; ctx.drawImage(glow(e.enraged?'#ff1a10':'#ff6a2a'),-70,-80,140,140); ctx.restore(); }
+  if(ok(mim)){ var MS=G.coop?1:1.35, hh=(e.boss?(e.mini?r*3:100):r*3.1)*MS, ww=hh*mim.naturalWidth/mim.naturalHeight, seg=((e.d%PERIM)+PERIM)%PERIM;
+    if(e.boss){ ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=e.enraged?.95:.6; ctx.drawImage(glow(e.enraged?'#ff1a10':'#ff6a2a'),-70*MS,-80*MS,140*MS,140*MS); ctx.restore(); }
     ctx.fillStyle='rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(0,hh*.42,ww*.32,4,0,0,6.283); ctx.fill();
     if(pathPos(e.d+3,e.lp).x>p.x+.5) ctx.scale(-1,1);
     ctx.drawImage(mim,-ww/2,-hh*.55,ww,hh);
@@ -1391,7 +1392,7 @@ function drawEnemy(e){
   var ic=[]; if(e.burn>0) ic.push('#ff7a1a'); if(e.poi>0) ic.push('#7cff5a'); if(e.bleed>0) ic.push('#ff2a2a'); if(e.armor>0) ic.push('#c0c8d0'); if(e.curse>0) ic.push('#b46cff'); if(e.stun>0) ic.push('#ffd35a');
   var iy=p.y-(e.boss?66:r*1.8+10);
   ic.forEach(function(col,i){ ctx.fillStyle=col; ctx.beginPath(); ctx.arc(p.x-(ic.length-1)*4+i*8,iy,3,0,6.283); ctx.fill(); });
-  if(e.boss||e.hp<e.max){ var w=e.boss?80:24, yy=p.y-(e.boss?60:r*1.8+4); ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(p.x-w/2,yy,w,e.boss?6:4); ctx.fillStyle=e.boss?'#ff3b2f':'#e05a4a'; ctx.fillRect(p.x-w/2,yy,w*Math.max(0,e.hp/e.max),e.boss?6:4); }
+  if(e.boss||e.hp<e.max){ var BS=G.coop?1:1.35, w=(e.boss?80:24)*(G.coop?1:1.2), yy=p.y-(e.boss?60:r*1.8+4)*BS; ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(p.x-w/2,yy,w,e.boss?6:4); ctx.fillStyle=e.boss?'#ff3b2f':'#e05a4a'; ctx.fillRect(p.x-w/2,yy,w*Math.max(0,e.hp/e.max),e.boss?6:4); }
 }
 function drawCoopTags(){
   var f1=G.F[1], t1=toScreen(LW/2,GY1-30), t0=toScreen(LW/2,GY+ROWS*CH+30);
