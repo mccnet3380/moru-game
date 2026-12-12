@@ -1,0 +1,7 @@
+{
+  "appId": "kr.picklog.moru",
+  "appName": "운명의 모루",
+  "webDir": "www",
+  "backgroundColor": "#0c0908",
+  "android": { "allowMixedContent": false }
+}
