@@ -488,9 +488,9 @@ function waveSetup(){
   var t=tierOf(G.wave);
   if(mini){ var mk=2*t+1, me=mkEnemy(mk); me.hp=me.max=me.max*14*G.A.boss; me.spd=42*ramp(G.A.spd); me.boss=true; me.mini=true; me.r=MOBS[mk].r*1.7; G.enemies.push(me); G.boss=me; G.bossT=35-G.A.rage*.7;
     bigBanner('정예 '+MOBS[mk].n+' 출현','잡으면 카드 보상 · 상단바 10칸','#ff8a3a'); }
-  if(boss){ G.spawnLeft=16; var hp=hpw(G.wave)*easy()*32*ramp(G.A.hp)*G.A.boss*stgHP()*(G.endless?.7:1), bi=(G.endless?G.wave/5-1:G.wave/10-1)%4;
+  if(boss){ G.spawnLeft=16; var hp=hpw(G.wave)*easy()*32*ramp(G.A.hp)*G.A.boss*stgHP()*(G.endless?.6:1), bi=(G.endless?G.wave/5-1:G.wave/10-1)%4;
     var e=mkEnemy(2*t); e.hp=e.max=hp; e.spd=34*ramp(G.A.spd); e.boss=true; e.bi=bi; e.r=28; G.enemies.push(e); G.boss=e; G.bossT=45-G.A.rage;
-    G.flash={col:'#ff1a10',a:.5}; G.shake=14; G.bseen=G.bseen||{}; if(bossSkillOn()&&!G.bseen[bi]&&mine()){ G.bseen[bi]=1; G.binfo={bi:bi,t:0}; } else bigBanner('보스 '+BOSSES[bi].n+' 출현',bossSkillOn()?'분노하면 '+BSK[bi].n+' · '+BSK[bi].d:(45-G.A.rage)+'초 넘기면 분노 · 상단바 '+BOSS_W+'칸','#ff3b2f');
+    G.flash={col:'#ff1a10',a:.5}; G.shake=14; G.bcnt=G.bcnt||{}; if(bossSkillOn()){ var cn=G.bcnt[bi]=(G.bcnt[bi]||0)+1; e.sk=bossSkills(bi,cn); if(mine()) G.binfo={bi:bi,t:0,sk:e.sk,cnt:cn}; } else bigBanner('보스 '+BOSSES[bi].n+' 출현',(45-G.A.rage)+'초 넘기면 분노 · 상단바 '+BOSS_W+'칸','#ff3b2f');
   } else { G.spawnLeft=Math.round((34+Math.min(46,(G.wave*2)|0))*G.A.n*(G.asc===1&&G.wave<=15?.85:1));
     if(G.wave>1&&(G.wave-1)%5===0) bigBanner('새 몬스터 등장',MOBS[2*t].n+' · '+MOBS[2*t+1].n,'#9a6aff');
     else if(G.wave>1) toast('웨이브 '+G.wave+' · 몬스터 '+G.spawnLeft+'마리'); }
@@ -529,7 +529,7 @@ function bigBanner(a,b,col,dim){ if(G.fi===1) return; G.banner={a:a,b:b,col:col,
 var toastMsg=null; function toast(t){ if(G&&G.fi===1) return; toastMsg={t:t,life:1.6}; }
 
 // ---------- 피해·디버프 ----------
-function amp(e){ return 1+(e.armor>0?.3:0)+(e.curse>0?.25:0); }
+function amp(e){ return (1+(e.armor>0?.3:0)+(e.curse>0?.25:0))*(e.bshield>0?.5:1); }
 function hit(e,dmg,T,splash){
   if(e.hp<=0) return;
   var crit=!splash&&rnd()<.12+.08*md('crit')+(G.encore>0?.3:0)+(G.tb?G.tb.crit:0)+(G.hymn>0?.2:0), v=dmg*(crit?2.2:1)*amp(e)*(e.boss?1+.4*md('boss'):1); e.hp-=v; e.flash=.08; if(!splash) sfx(crit?'crit':'hit');
@@ -2055,35 +2055,49 @@ function drawEndlessRevive(){ ctx.fillStyle='rgba(8,6,5,.86)'; ctx.fillRect(0,0,
   ctx.font='20px '+FONT; ctx.fillStyle='#efe4d4'; ctx.fillText(G.wave+'웨이브 · 최고 '+Math.max(SAVE.endBest,G.wave)+'웨이브',LW/2,344);
   reviveButtons(420); btn(LW/2-80,510,160,50,'그만하기','',true,'giveup','#3a2e24'); }
 
-// ---------- 보스 스킬: 제한 시간 안에 못 잡으면 덱에 제재 ----------
-var BSK=[{n:'망자의 저주',d:'무작위 캐릭터 1명이 사라져요 (신화는 안전)',col:'#b46cff'},
-  {n:'공포의 포효',d:'모든 아군 공격 속도 -30% (6초)',col:'#9fb8ff'},
-  {n:'용암 분출',d:'무작위 한 칸이 6초 동안 공격을 못 해요',col:'#ff6a2a'},
-  {n:'탐욕의 손길',d:'가진 골드의 25%를 빼앗아요',col:'#ffd35a'}];
-var BSK_CD=8;
-function bossSkillOn(){ return G.stg?G.stg.i>=9:G.endless?G.wave>=15:(!G.coop&&G.wave>=30); }
-function bossCast(bi){ var S=BSK[bi], bp=ePos(G.boss); ring(bp.x,bp.y,10,140,S.col,.5,6); flare(bp.x,bp.y,S.col,90); G.shake=Math.max(G.shake,10);
-  if(bi===0){ var cand=[]; G.cells.forEach(function(c,j){ if(c&&gOf(c)<4) cand.push(j); }); if(!cand.length) return; var j=cand[(rnd()*cand.length)|0], c=G.cells[j], q=cellXY(j), nm=CHARS[c.cid].n;
+// ---------- 보스 스킬: 싸우는 내내 방해, 같은 보스가 다시 나올수록 스킬이 하나씩 늘어남 ----------
+var BSKD={
+  curse:{n:'망자의 저주',d:'무작위 캐릭터 1명이 사라져요 (신화는 안전)',col:'#b46cff'},
+  roar:{n:'공포의 포효',d:'모든 아군 공격 속도 -30% (5초)',col:'#9fb8ff'},
+  lava:{n:'용암 분출',d:'무작위 한 칸이 5초 동안 공격을 못 해요',col:'#ff6a2a'},
+  greed:{n:'탐욕의 손길',d:'가진 골드의 15%를 빼앗아요',col:'#ffd35a'},
+  heal:{n:'어둠의 재생',d:'보스 체력을 최대치의 8% 회복해요',col:'#5aff8a'},
+  summon:{n:'졸개 부르기',d:'보스 곁에 몬스터 5마리를 불러내요',col:'#ff8a5a'},
+  shield:{n:'강철 피부',d:'5초 동안 받는 피해가 절반으로 줄어요',col:'#c0c8d0'},
+  shuffle:{n:'혼돈의 바람',d:'아군 두 칸의 자리를 뒤바꿔요',col:'#7affe0'}};
+// 보스마다 대표 스킬이 먼저, 다시 나올 때마다 뒤의 스킬이 하나씩 추가(최대 4개)
+var BSKL=[['curse','summon','shield','roar'],['roar','summon','shuffle','heal'],['lava','shield','heal','greed'],['greed','shuffle','curse','lava']];
+var BSK=BSKL.map(function(l){ return BSKD[l[0]]; });
+function bossSkillOn(){ return G.stg?G.stg.i>=9:G.endless?G.wave>=10:(!G.coop&&G.wave>=30); }
+function bossSkills(bi,n){ return BSKL[bi].slice(0,Math.max(1,Math.min(4,n))); }
+function bossCast(id){ var S=BSKD[id], B=G.boss, bp=ePos(B); ring(bp.x,bp.y,10,140,S.col,.5,6); flare(bp.x,bp.y,S.col,90); G.shake=Math.max(G.shake,8);
+  if(id==='curse'){ var cand=[]; G.cells.forEach(function(c,j){ if(c&&gOf(c)<4) cand.push(j); }); if(!cand.length) return; var j=cand[(rnd()*cand.length)|0], c=G.cells[j], q=cellXY(j), nm=CHARS[c.cid].n;
     c.m.pop(); if(!c.m.length) G.cells[j]=null; burst(q.x,q.y,S.col,14,240); sparkle(q.x,q.y,'#e0c0ff',10,40); bigBanner(S.n+'!',nm+' 1명이 사라졌어요',S.col); }
-  else if(bi===1){ G.cslow=6; G.cells.forEach(function(c,j){ if(!c) return; var q=cellXY(j); ring(q.x,q.y,4,40,S.col,.4,3); }); bigBanner(S.n+'!','6초 동안 공격 속도 -30%',S.col); }
-  else if(bi===2){ var occ=[]; G.cells.forEach(function(c,j){ if(c) occ.push(j); }); if(!occ.length) return; var j2=occ[(rnd()*occ.length)|0], q2=cellXY(j2); G.seal={i:j2,t:6}; burst(q2.x,q2.y,S.col,16,260); scorch(q2.x,q2.y,40,S.col,6); bigBanner(S.n+'!',CHARS[G.cells[j2].cid].n+' 칸이 6초 봉인',S.col); }
-  else { var x=Math.floor(G.gold*.25); G.gold-=x; floatText(bp.x,bp.y-40,'-'+x+' 골드',S.col,18); bigBanner(S.n+'!','골드 '+x+' 빼앗김',S.col); }
+  else if(id==='roar'){ G.cslow=5; G.cells.forEach(function(c,j){ if(!c) return; var q=cellXY(j); ring(q.x,q.y,4,40,S.col,.4,3); }); bigBanner(S.n+'!','5초 동안 공격 속도 -30%',S.col); }
+  else if(id==='lava'){ var occ=[]; G.cells.forEach(function(c,j){ if(c) occ.push(j); }); if(!occ.length) return; var j2=occ[(rnd()*occ.length)|0], q2=cellXY(j2); G.seal={i:j2,t:5}; burst(q2.x,q2.y,S.col,16,260); scorch(q2.x,q2.y,40,S.col,5); bigBanner(S.n+'!',CHARS[G.cells[j2].cid].n+' 칸 5초 봉인',S.col); }
+  else if(id==='greed'){ var x=Math.floor(G.gold*.15); G.gold-=x; floatText(bp.x,bp.y-40,'-'+x+' 골드',S.col,18); bigBanner(S.n+'!','골드 '+x+' 빼앗김',S.col); }
+  else if(id==='heal'){ var hv=B.max*.08; B.hp=Math.min(B.max,B.hp+hv); sparkle(bp.x,bp.y,S.col,14,50); floatText(bp.x,bp.y-50,'+회복',S.col,18); bigBanner(S.n+'!','보스 체력 8% 회복',S.col); }
+  else if(id==='summon'){ for(var k=0;k<5;k++){ var e=mkEnemy((rnd()*Math.min(MOBS.length,8))|0); e.d=Math.max(0,B.d-8-k*14); e.lp=B.lp; G.enemies.push(e); var q3=ePos(e); burst(q3.x,q3.y,S.col,5,160); } bigBanner(S.n+'!','몬스터 5마리 추가',S.col); }
+  else if(id==='shield'){ B.bshield=5; bigBanner(S.n+'!','5초 동안 받는 피해 절반',S.col); }
+  else if(id==='shuffle'){ var oc=[]; G.cells.forEach(function(c,j){ if(c) oc.push(j); }); if(oc.length<2) return; var a=oc.splice((rnd()*oc.length)|0,1)[0], b=oc[(rnd()*oc.length)|0], t=G.cells[a]; G.cells[a]=G.cells[b]; G.cells[b]=t;
+    [a,b].forEach(function(j){ var q=cellXY(j); ring(q.x,q.y,4,44,S.col,.4,4); sparkle(q.x,q.y,S.col,6,30); }); bigBanner(S.n+'!','두 칸 자리가 바뀌었어요',S.col); }
   sfx('boss'); }
 function bossTick(dt){ if(G.cslow>0) G.cslow-=dt; if(G.seal&&G.seal.t>0){ G.seal.t-=dt; if(!G.cells[G.seal.i]) G.seal=null; } if(G.shield>0) G.shield-=dt;
-  if(G.boss&&G.boss.hp>0&&G.boss.enraged&&!G.boss.mini&&bossSkillOn()){ G.bskT=(G.bskT==null?2:G.bskT)-dt; if(G.bskT<=0){ G.bskT=BSK_CD; bossCast(G.boss.bi); } } else G.bskT=null; }
+  var B=G.boss; if(B&&B.bshield>0) B.bshield-=dt;
+  if(B&&B.hp>0&&!B.mini&&B.sk&&B.sk.length){ G.bskT=(G.bskT==null?6:G.bskT)-dt; if(G.bskT<=0){ G.bskT=B.enraged?5:9; var id=B.sk[(B.ski=(B.ski||0))%B.sk.length]; B.ski++; bossCast(id); } } else G.bskT=null; }
 function drawSeal(){ if(!G.seal||G.seal.t<=0||!G.cells[G.seal.i]) return; var p=cellXY(G.seal.i), a=.35+Math.sin(G.time*10)*.1;
   ctx.fillStyle='rgba(255,70,20,'+a+')'; rr(p.x-CW/2+3,p.y-CH/2+3,CW-6,CH-6,10); ctx.fill(); ctx.strokeStyle='#ff6a2a'; ctx.lineWidth=2; ctx.stroke();
   ctx.textAlign='center'; ctx.font='14px '+FONT; ctx.fillStyle='#fff'; ctx.fillText('봉인 '+Math.ceil(G.seal.t),p.x,p.y+4); }
-function drawBossInfo(){ var B=G.binfo, bi=B.bi, S=BSK[bi], y=250; BTN.length=0;
-  ctx.fillStyle='rgba(6,3,3,.88)'; ctx.fillRect(0,0,LW,LH); ctx.fillStyle='#1a0e0c'; rr(30,y,LW-60,440,20); ctx.fill(); ctx.strokeStyle='#ff3b2f'; ctx.lineWidth=2; ctx.stroke();
-  ctx.textAlign='center'; ctx.font='16px '+FONT; ctx.fillStyle='#ff8a6a'; ctx.fillText('보스 출현',LW/2,y+36);
-  ctx.font='32px '+FONT; ctx.fillStyle='#fff'; ctx.fillText(BOSSES[bi].n,LW/2,y+74);
-  var im=SPR[BOSSES[bi].k]; if(ok(im)){ var h=150, w=h*im.naturalWidth/im.naturalHeight; ctx.drawImage(glow('#ff3b2f'),LW/2-110,y+80,220,180); ctx.drawImage(im,LW/2-w/2,y+92,w,h); }
-  ctx.font='15px '+BODY; ctx.fillStyle='#efe4d4'; ctx.fillText(Math.round(G.bossT)+'초 안에 처치하지 못하면 분노해요',LW/2,y+272);
-  ctx.fillStyle='rgba(0,0,0,.4)'; rr(54,y+288,LW-108,86,12); ctx.fill(); ctx.strokeStyle=S.col; ctx.lineWidth=1.5; ctx.stroke();
-  ctx.font='19px '+FONT; ctx.fillStyle=S.col; ctx.fillText('보스 스킬 · '+S.n,LW/2,y+318); ctx.font='14px '+BODY; ctx.fillStyle='#fff'; ctx.fillText(S.d,LW/2,y+342);
-  ctx.font='12px '+BODY; ctx.fillStyle='#a8998a'; ctx.fillText('분노한 뒤 '+BSK_CD+'초마다 계속 써요',LW/2,y+362);
-  btn(LW/2-90,y+380,180,48,'확인','',true,'binfo','#a3361a'); }
+function drawBossInfo(){ var B=G.binfo, bi=B.bi, L=B.sk, n=L.length, h=320+n*62, y=Math.max(120,(LH-h)/2-40); BTN.length=0;
+  ctx.fillStyle='rgba(6,3,3,.88)'; ctx.fillRect(0,0,LW,LH); ctx.fillStyle='#1a0e0c'; rr(30,y,LW-60,h,20); ctx.fill(); ctx.strokeStyle='#ff3b2f'; ctx.lineWidth=2; ctx.stroke();
+  ctx.textAlign='center'; ctx.font='15px '+FONT; ctx.fillStyle='#ff8a6a'; ctx.fillText(B.cnt>1?B.cnt+'번째 등장 · 스킬이 늘었어요':'보스 출현',LW/2,y+34);
+  ctx.font='30px '+FONT; ctx.fillStyle='#fff'; ctx.fillText(BOSSES[bi].n,LW/2,y+70);
+  var im=SPR[BOSSES[bi].k]; if(ok(im)){ var ih=120, iw=ih*im.naturalWidth/im.naturalHeight; ctx.drawImage(glow('#ff3b2f'),LW/2-90,y+76,180,150); ctx.drawImage(im,LW/2-iw/2,y+82,iw,ih); }
+  ctx.font='13px '+BODY; ctx.fillStyle='#efe4d4'; ctx.fillText('싸우는 내내 9초마다 스킬 · '+Math.round(G.bossT)+'초 넘기면 분노해서 5초마다',LW/2,y+226);
+  L.forEach(function(id,i){ var S=BSKD[id], yy=y+240+i*62, nw=i===n-1&&B.cnt>1; ctx.fillStyle='rgba(0,0,0,.4)'; rr(50,yy,LW-100,54,10); ctx.fill(); ctx.strokeStyle=S.col; ctx.lineWidth=nw?2:1; ctx.stroke();
+    ctx.textAlign='left'; ctx.font='16px '+FONT; ctx.fillStyle=S.col; ctx.fillText(S.n,64,yy+22); if(nw){ var tw=ctx.measureText(S.n).width; ctx.fillStyle='#ff3b2f'; rr(70+tw,yy+8,40,18,9); ctx.fill(); ctx.font='11px '+FONT; ctx.fillStyle='#fff'; ctx.fillText('NEW',78+tw,yy+21); }
+    ctx.font='12px '+BODY; ctx.fillStyle='#e8dcc8'; ctx.fillText(S.d,64,yy+44); });
+  btn(LW/2-90,y+h-64,180,48,'확인','',true,'binfo','#a3361a'); }
 
 // ---------- 입력 ----------
 function toLogical(e){ var r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*LW/r.width, y:(e.clientY-r.top)*LH/r.height}; }
