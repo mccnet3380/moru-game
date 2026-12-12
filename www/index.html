@@ -520,6 +520,7 @@ function burst(x,y,col,n,sp){ sp=sp||200; for(var i=0;i<n;i++){ var a=rnd()*6.28
 function ring(x,y,r0,r1,col,life,w){ G.rings.push({x:x,y:y,r0:r0,r1:r1,col:col,life:life,max:life,w:w}); }
 function beam(x0,y0,x1,y1,col,w,life){ G.beams.push({x0:x0,y0:y0,x1:x1,y1:y1,col:col,w:w,life:life,max:life}); }
 function floatText(x,y,t,col,sz){ var k=0; for(var i=G.texts.length-1;i>=0&&k<6;i--){ var o=G.texts[i]; if(o.life>.55&&Math.abs(o.x0-x)<24&&Math.abs(o.y0-y)<24) k++; }
+  if(k>=4&&!(sz>16)) return;
   G.texts.push({x:x+(k?(rnd()-.5)*26:0),y:y-k*15,x0:x,y0:y,t:t,col:col,sz:sz||16,life:.8}); if(G.texts.length>70) G.texts.shift(); }
 function flare(x,y,col,size){ G.sprs.push({k:'@glow',col:col,x:x,y:y,w:size*2,h:size*2,rot:0,spin:0,life:.28,max:.28,g0:.6,g1:1.4,ay:.5}); }
 function fxs(k,x,y,size,life,o){ o=o||{}; if(!ok(SPR[k])) return; size*=1.3; G.sprs.push({k:k,x:x,y:y,w:(o.w||size)*(o.w?1.1:1),h:(o.h||size)*(o.h?1.1:1),rot:o.rot||0,spin:o.spin||0,life:life,max:life,g0:o.g0||.75,g1:o.g1||1.12,ay:o.ay||.5}); if(G.sprs.length>220) G.sprs.shift(); }
@@ -744,7 +745,7 @@ function cast(sk,C,p,e,dmg,isUlt){
 // ---------- 갱신 ----------
 function update(dt){
   if(AD){ adTick(dt); return; }
-  if(G.binfo){ G.binfo.t+=dt; if(G.auto&&G.binfo.t>1.5) G.binfo=null; return; }
+  if(G.binfo&&!G.over){ G.binfo.t+=dt; if(G.auto&&G.binfo.t>1.5) G.binfo=null; return; }
   try{ SND.play(!started?'lobby':G.over?null:(G.boss&&G.boss.hp>0?'boss':'battle')); }catch(e){}
   if(!started){ G.time+=dt; if(toastMsg){ toastMsg.life-=dt; if(toastMsg.life<=0) toastMsg=null; } return; }
   if(!G.coop||G.pick) return updField(dt); // 내가 카드를 고르는 동안은 두 판 모두 멈춤
@@ -2186,7 +2187,7 @@ function lobbyPress(k){
 }
 function press(id){
   if(AD){ if(id==='adok') adDone(); return; }
-  if(started&&G.binfo){ if(id==='binfo') G.binfo=null; return; }
+  if(started&&G.binfo&&!G.over){ if(id==='binfo') G.binfo=null; return; }
   if(id&&id!=='L:none'&&id!=='none') sfx('tap');
   if(started&&G.paused){ if(id==='resume'){ G.paused=false; } else if(id==='psfx'){ SAVE.snd.sfxOn=!SAVE.snd.sfxOn; SND.vol(); saveAsc(); } else if(id==='pbgm'){ SAVE.snd.bgmOn=!SAVE.snd.bgmOn; SND.vol(); saveAsc(); } else if(id==='pshake'){ SAVE.shakeOn=!SAVE.shakeOn; saveAsc(); }
     else if(id==='quit'){ if(!G.quitAsk){ G.quitAsk=true; } else { G.paused=false; G.quitAsk=false; if(G.stg){ G.reviveOffer=false; endRewards(); loseHeart(); newGame(selAsc); started=false; openMap(); return; } endRewards(); press('title'); } } return; }
