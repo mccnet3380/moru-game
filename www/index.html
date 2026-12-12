@@ -1233,6 +1233,8 @@ function drawWorld(ph){
     drawStack(c2,p2.x+c2.ox,p2.y+c2.oy,dragging?.3:1);
     var nm=CHARS[c2.cid].n, nfs=G.coop?10:12; ctx.font='bold '+nfs+'px '+BODY; ctx.textAlign='center'; var nw=ctx.measureText(nm).width; while(nw>CW-6&&nfs>9){ nfs--; ctx.font='bold '+nfs+'px '+BODY; nw=ctx.measureText(nm).width; }
     var ny=p2.y+c2.oy+CH/2-7; ctx.fillStyle='rgba(8,6,5,.72)'; rr(p2.x+c2.ox-nw/2-5,ny-nfs+1,nw+10,nfs+5,6); ctx.fill(); ctx.fillStyle=GRADES[g2].c; ctx.fillText(nm,p2.x+c2.ox,ny+1);
+    if(CHARS[c2.cid].ult2){ var bt=c2.v?'각성':'궁극', bc=c2.v?'#c89bff':'#ff7a4a', bx=p2.x+c2.ox-CW/2+5, by=p2.y+c2.oy-CH/2+5; ctx.font='bold 11px '+BODY; var bw=ctx.measureText(bt).width+10;
+      ctx.fillStyle=bc; rr(bx,by,bw,17,8); ctx.fill(); ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle='#1a0a04'; ctx.textAlign='left'; ctx.fillText(bt,bx+5,by+13); ctx.textAlign='center'; }
     if(c2.m.length===3&&g2<3){ var pu=1+Math.sin(G.time*8)*.08; ctx.save(); ctx.translate(p2.x+18,p2.y-CH/2+12); ctx.scale(pu,pu); ctx.fillStyle='#ffc23a'; rr(-17,-9,34,18,9); ctx.fill(); ctx.fillStyle='#2a1406'; ctx.font='11px '+FONT; ctx.fillText('합성',0,4); ctx.restore(); }
   }
   }
